@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Budget Event Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#eef2ff; --bg2:#f0fdfa;
+    --card:#ffffff; --ink:#1e1b4b; --muted:#6b7280; --line:#e5e7eb;
+    --accent:#6366f1; --accent2:#14b8a6;
+    --good:#059669; --warn:#d97706; --bad:#e11d48;
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:'Inter',system-ui,sans-serif; color:var(--ink);
+    background:linear-gradient(135deg,var(--bg1),var(--bg2)) fixed; min-height:100vh;
+  }
+  .wrap{max-width:1180px; margin:0 auto; padding:32px 20px 60px}
+
+  header{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:16px; margin-bottom:24px}
+  h1{margin:0; font-size:clamp(24px,4vw,34px); font-weight:800; letter-spacing:-.02em;
+     background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; color:transparent}
+  .sub{color:var(--muted); font-size:14px; margin-top:4px}
+  .today{background:var(--card); border-radius:999px; padding:10px 18px; box-shadow:0 4px 20px rgba(99,102,241,.12);
+         font-size:14px; display:flex; align-items:center; gap:10px}
+  .today b{font-weight:700}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--accent2);box-shadow:0 0 0 4px rgba(20,184,166,.2)}
+
+  .banner{background:#fffbeb; border:1px solid #fde68a; color:#92400e; padding:12px 16px; border-radius:12px; font-size:13px; margin-bottom:20px}
+  .banner code{background:#fef3c7; padding:1px 6px; border-radius:6px}
+
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:16px; margin-bottom:24px}
+  .stat{background:var(--card); border-radius:var(--radius); padding:20px 22px; box-shadow:0 6px 24px rgba(30,27,75,.06); position:relative; overflow:hidden}
+  .stat::before{content:""; position:absolute; inset:0 auto 0 0; width:5px; background:linear-gradient(var(--accent),var(--accent2))}
+  .stat label{display:block; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:600}
+  .stat .v{font-size:26px; font-weight:800; margin-top:6px; letter-spacing:-.02em}
+  .stat .s{font-size:13px; color:var(--muted); margin-top:2px}
+
+  .panel{background:var(--card); border-radius:var(--radius); box-shadow:0 10px 40px rgba(30,27,75,.08); overflow:hidden}
+  .panel-head{display:flex; justify-content:space-between; align-items:center; padding:18px 22px; border-bottom:1px solid var(--line)}
+  .panel-head h2{margin:0; font-size:16px}
+  .status{font-size:13px; font-weight:600; padding:6px 12px; border-radius:999px; background:#f3f4f6; color:var(--muted); transition:.2s}
+  .status.saving{background:#fef3c7; color:var(--warn)}
+  .status.saved{background:#d1fae5; color:var(--good)}
+  .status.error{background:#ffe4e6; color:var(--bad)}
+
+  .list{padding:0 0 8px}
+  .tw{overflow-x:auto}
+  .tw + .tw{margin-top:22px}
+  table{width:100%; border-collapse:collapse; min-width:520px; font-size:14px}
+  th{font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); text-align:left; padding:11px 12px; background:#f5f6ff; border-bottom:2px solid var(--line); white-space:nowrap; font-weight:700}
+  th.ed::after{content:" ✎"; color:var(--accent)}
+  th.r,td.r{text-align:right}
+  td{padding:6px 12px; border-bottom:1px solid var(--line); white-space:nowrap; font-variant-numeric:tabular-nums}
+  tbody tr:hover{background:#f8f9ff}
+  tr.next{background:linear-gradient(90deg,rgba(99,102,241,.10),rgba(20,184,166,.07))}
+  tr.past{opacity:.5}
+  td.cap{text-transform:capitalize; font-weight:700}
+  td.date{font-weight:700}
+  td.date small{color:var(--muted); margin-left:6px; font-size:12px; font-weight:500}
+  td.calc{font-weight:700}
+  .money input{min-width:105px}
+
+  @media (max-width:720px){
+    .wrap{padding:20px 12px 50px}
+    table{min-width:470px}
+    th{padding:10px 8px} td{padding:5px 8px}
+    .money span{display:none}
+    .money input{padding:9px 8px; font-size:16px; min-width:92px}
+    .panel-head{padding:14px 16px}
+    .today{font-size:13px}
+  }
+
+  .pill{display:inline-block; padding:4px 12px; border-radius:999px; font-size:12.5px; font-weight:700; background:#e0e7ff; color:#4338ca}
+  .pill.soon{background:#ffe4e6; color:var(--bad)}
+  .pill.week{background:#fef3c7; color:var(--warn)}
+  .pill.today{background:var(--accent); color:#fff}
+  .pill.done{background:#f3f4f6; color:var(--muted)}
+
+  .money{position:relative; display:block; width:100%}
+  .money span{position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:12px; color:var(--muted); pointer-events:none}
+  .money input{
+    width:100%; padding:10px 10px 10px 34px; text-align:right; font:inherit; font-weight:600; color:var(--ink);
+    border:1.5px solid var(--line); border-radius:10px; background:#fff; outline:none; transition:.15s; font-variant-numeric:tabular-nums
+  }
+  .money input:hover{border-color:#c7d2fe}
+  .money input:focus{border-color:var(--accent); box-shadow:0 0 0 4px rgba(99,102,241,.15)}
+  .money input.over{color:var(--bad); border-color:#fda4af; background:#fff1f2}
+
+  .calc{font-weight:700}
+  .neg{color:var(--bad)}
+  .big{color:var(--accent); font-weight:800}
+
+  footer{margin-top:18px; font-size:12.5px; color:var(--muted); text-align:center}
+  .loading{padding:50px; text-align:center; color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Budget Event Tracker</h1>
+      <div class="sub">Pantau budget &amp; spending per kota</div>
+    </div>
+    <div class="today"><span class="dot"></span>Tanggal Hari Ini: <b id="todayLabel">…</b></div>
+  </header>
+
+  <div id="demoBanner" class="banner" style="display:none">
+    <b>Mode demo</b> — data disimpan di browser saja. Isi <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> di bagian <code>&lt;script&gt;</code> supaya tersambung ke Supabase.
+  </div>
+
+  <section class="cards">
+    <div class="stat"><label>Event berikutnya</label><div class="v" id="sNext">–</div><div class="s" id="sNextSub">&nbsp;</div></div>
+    <div class="stat"><label>Total Spend Bulanan</label><div class="v" id="sSpend">–</div><div class="s">semua kota</div></div>
+    <div class="stat"><label>Total Sisa Budget</label><div class="v" id="sSisa">–</div><div class="s" id="sSisaSub">&nbsp;</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Daftar Event</h2>
+      <span class="status" id="status">Memuat…</span>
+    </div>
+    <div class="list" id="list"><div class="loading">Memuat data…</div></div>
+  </section>
+
+  <footer>Sisa Budget = Rp 8.000.000 − Spend Bulanan &nbsp;•&nbsp; Spend Harian = Sisa Budget ÷ Sisa Hari</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ============ CONFIG ============ */
+const SUPABASE_URL      = 'https://gjyeknwtoofpuvoaftfj.supabase.co';       // https://xxxx.supabase.co
+const SUPABASE_ANON_KEY = 'sb_publishable_HBf14rn-fWP8AZ_OaLFfag_V6qNKjk5';  // anon public key
+const TABLE  = 'budgetevent72kki9';
+const BUDGET = 8000000;
+/* ================================= */
+
+const DEMO = SUPABASE_URL.startsWith('YOUR_');
+const db = DEMO ? null : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const LS_KEY = 'budget-tracker-demo-v1';
+const MONTHS = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+const SEED = [
+  ['2026-12-09','Semarang'],['2026-12-12','Makassar'],['2026-12-12','Bekasi'],['2026-12-15','Manado'],
+  ['2026-12-16','Malang'],['2026-12-17','Lombok'],['2026-12-19','Jakarta'],['2026-12-19','Lampung'],
+  ['2026-12-22','Palembang'],['2026-12-26','Jambi'],['2026-12-28','Serang']
+].map(([d,k],i)=>({id:i+1,tanggalevent72kki9:d,kota:k,budgetharian72kki9:0,spendingtoday72kki9:0,spendbulanan72kki9:0}));
+
+let rows = [];
+const $ = s => document.querySelector(s);
+const rp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+const num = n => Math.round(n).toLocaleString('id-ID');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function daysLeft(dateStr){
+  const [y,m,d] = dateStr.split('-').map(Number);
+  const n = new Date();
+  return Math.round((Date.UTC(y,m-1,d) - Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())) / 864e5);
+}
+function fmtDate(s){ const [y,m,d] = s.split('-').map(Number); return {d:`${d} ${MONTHS[m-1]}`, y}; }
+
+/* ---------- status pill ---------- */
+let statusTimer;
+function setStatus(kind, msg){
+  const el = $('#status');
+  el.className = 'status ' + kind;
+  el.textContent = { saving:'Menyimpan…', saved:'Tersimpan ✓', error:'Gagal simpan' + (msg?': '+msg:''), idle:'Siap' }[kind];
+  clearTimeout(statusTimer);
+  if(kind==='saved') statusTimer = setTimeout(()=>setStatus('idle'), 2000);
+}
+
+/* ---------- data layer ---------- */
+async function load(){
+  if(DEMO){
+    $('#demoBanner').style.display = 'block';
+    try{ rows = JSON.parse(localStorage.getItem(LS_KEY)) || SEED; }catch{ rows = SEED; }
+  } else {
+    const { data, error } = await db.from(TABLE).select('*').order('tanggalevent72kki9').order('id');
+    if(error){ setStatus('error', error.message); $('#list').innerHTML = `<div class="loading">Gagal memuat data: ${esc(error.message)}</div>`; return; }
+    rows = data;
+  }
+  renderTable(); setStatus('idle');
+}
+
+const pending = {}, timers = {};
+function queueSave(id, field, val){
+  if(DEMO){ localStorage.setItem(LS_KEY, JSON.stringify(rows)); setStatus('saved'); return; }
+  pending[id] = { ...(pending[id]||{}), [field]: val };
+  setStatus('saving');
+  clearTimeout(timers[id]);
+  timers[id] = setTimeout(async () => {
+    const payload = pending[id]; delete pending[id];
+    const { error } = await db.from(TABLE).update(payload).eq('id', id);
+    setStatus(error ? 'error' : 'saved', error && error.message);
+  }, 600);
+}
+
+/* ---------- rendering ---------- */
+function moneyInput(field, val){
+  return `<div class="money"><span>Rp</span><input type="text" inputmode="numeric" data-f="${field}" placeholder="0" value="${val ? num(val) : ''}"></div>`;
+}
+
+function renderTable(){
+  const t1 = rows.map(r => {
+    const f = fmtDate(r.tanggalevent72kki9);
+    return `<tr data-id="${r.id}">
+      <td class="date">${f.d}<small>${f.y}</small></td>
+      <td><span class="pill" data-c="days"></span></td>
+      <td class="cap">${esc(r.kota72kki9)}</td>
+      <td class="r">${moneyInput('budgetharian72kki9', r.budgetharian72kki9)}</td>
+      <td class="r">${moneyInput('spendingtoday72kki9', r.spendingtoday72kki9)}</td>
+    </tr>`;
+  }).join('');
+  const t2 = rows.map(r => `<tr data-id="${r.id}">
+      <td class="cap">${esc(r.kota72kki9)}</td>
+      <td class="r">${moneyInput('spendbulanan72kki9', r.spendbulanan72kki9)}</td>
+      <td class="r calc" data-c="sisa"></td>
+      <td class="r calc" data-c="harian"></td>
+    </tr>`).join('');
+  $('#list').innerHTML = `
+    <div class="tw"><table><thead><tr>
+      <th>Tanggal Event</th><th>Sisa Hari</th><th>Kota</th><th class="r ed">Budget Harian</th><th class="r ed">Spending Today</th>
+    </tr></thead><tbody>${t1}</tbody></table></div>
+    <div class="tw"><table><thead><tr>
+      <th>Kota</th><th class="r ed">Spend Bulanan</th><th class="r">Sisa Budget</th><th class="r">Spend Harian</th>
+    </tr></thead><tbody>${t2}</tbody></table></div>`;
+  refreshComputed();
+}
+
+function refreshComputed(){
+  const nextRow = rows.filter(r => daysLeft(r.tanggalevent72kki9) >= 0)
+                      .sort((a,b)=> daysLeft(a.tanggalevent72kki9)-daysLeft(b.tanggalevent72kki9))[0];
+  let totSpend = 0, totSisa = 0;
+
+  rows.forEach(r => {
+    const trs = [...document.querySelectorAll(`tr[data-id="${r.id}"]`)]; if(!trs.length) return;
+    const tr = {
+      classList:{ toggle:(c,on)=>trs.forEach(t=>t.classList.toggle(c,!!on)) },
+      querySelector:q=>{ for(const t of trs){ const e=t.querySelector(q); if(e) return e; } }
+    };
+    const days  = daysLeft(r.tanggalevent72kki9);
+    const sisa  = BUDGET - (+r.spendbulanan72kki9 || 0);
+    totSpend += +r.spendbulanan72kki9 || 0; totSisa += sisa;
+
+    tr.classList.toggle('past', days < 0);
+    tr.classList.toggle('next', nextRow && nextRow.id === r.id);
+
+    const pill = tr.querySelector('[data-c="days"]');
+    pill.className = 'pill ' + (days<0?'done': days===0?'today': days<=3?'soon': days<=7?'week':'');
+    pill.textContent = days<0 ? 'Selesai' : days===0 ? 'Hari ini' : days + ' hari';
+
+    const sisaEl = tr.querySelector('[data-c="sisa"]');
+    sisaEl.textContent = rp(sisa);
+    sisaEl.classList.toggle('neg', sisa < 0);
+
+    const h = tr.querySelector('[data-c="harian"]');
+    if(days > 0){ h.textContent = rp(sisa / days); h.className = 'r calc big' + (sisa<0?' neg':''); }
+    else { h.textContent = '—'; h.className = 'r calc'; }
+
+    const sp = tr.querySelector('[data-f="spendingtoday72kki9"]');
+    sp.classList.toggle('over', +r.budgetharian72kki9 > 0 && +r.spendingtoday72kki9 > +r.budgetharian72kki9);
+  });
+
+  $('#sSpend').textContent = rp(totSpend);
+  $('#sSisa').textContent  = rp(totSisa);
+  $('#sSisa').classList.toggle('neg', totSisa < 0);
+  $('#sSisaSub').textContent = `dari ${rp(BUDGET * rows.length)}`;
+  if(nextRow){
+    const d = daysLeft(nextRow.tanggalevent72kki9), f = fmtDate(nextRow.tanggalevent72kki9);
+    $('#sNext').textContent = nextRow.kota72kki9.replace(/^\w/, c=>c.toUpperCase());
+    $('#sNextSub').textContent = `${f.d} ${f.y} • ${d===0 ? 'hari ini' : d + ' hari lagi'}`;
+  } else { $('#sNext').textContent = 'Semua selesai'; $('#sNextSub').innerHTML = '&nbsp;'; }
+}
+
+/* ---------- input handling ---------- */
+const tbody = $('#list');
+tbody.addEventListener('focusin', e => {
+  const i = e.target; if(!i.matches('.money input')) return;
+  i.value = i.value.replace(/\./g,''); i.select();
+});
+tbody.addEventListener('input', e => {
+  const i = e.target; if(!i.matches('.money input')) return;
+  const val = Number(i.value.replace(/[^\d]/g,'')) || 0;
+  const id = Number(i.closest('tr').dataset.id), field = i.dataset.f;
+  const row = rows.find(r => r.id === id); row[field] = val;
+  refreshComputed(); queueSave(id, field, val);
+});
+tbody.addEventListener('focusout', e => {
+  const i = e.target; if(!i.matches('.money input')) return;
+  const v = Number(i.value.replace(/[^\d]/g,'')) || 0;
+  i.value = v ? num(v) : '';
+});
+tbody.addEventListener('keydown', e => { if(e.key==='Enter') e.target.blur(); });
+
+/* ---------- today label (auto-refresh at midnight) ---------- */
+let lastDay = null;
+function tickToday(){
+  const n = new Date(), key = n.toDateString();
+  $('#todayLabel').textContent = n.toLocaleDateString('id-ID', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  if(lastDay && lastDay !== key && rows.length) refreshComputed();
+  lastDay = key;
+}
+tickToday(); setInterval(tickToday, 60000);
+
+load();
+</script>
+</body>
+</html>

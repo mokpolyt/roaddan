@@ -52,7 +52,7 @@
   .list{padding:0 0 8px}
   .tw{overflow-x:auto}
   .tw + .tw{margin-top:22px}
-  table{width:100%; border-collapse:collapse; min-width:520px; font-size:14px}
+  table{width:100%; border-collapse:collapse; min-width:480px; font-size:14px}
   th{font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); text-align:left; padding:11px 12px; background:#f5f6ff; border-bottom:2px solid var(--line); white-space:nowrap; font-weight:700}
   th.ed::after{content:" ✎"; color:var(--accent)}
   th.r,td.r{text-align:right}
@@ -64,14 +64,15 @@
   td.date{font-weight:700}
   td.date small{color:var(--muted); margin-left:6px; font-size:12px; font-weight:500}
   td.calc{font-weight:700}
-  .money input{min-width:105px}
-
+  tfoot td{font-weight:800; background:#f5f6ff; border-top:2px solid var(--line); border-bottom:none; padding:12px}
+  
   @media (max-width:720px){
     .wrap{padding:20px 12px 50px}
-    table{min-width:470px}
+    table{min-width:430px}
     th{padding:10px 8px} td{padding:5px 8px}
     .money span{display:none}
-    .money input{padding:9px 8px; font-size:16px; min-width:92px}
+    .money{width:96px}
+    .money input{padding:9px 8px; font-size:16px}
     .panel-head{padding:14px 16px}
     .today{font-size:13px}
   }
@@ -82,7 +83,7 @@
   .pill.today{background:var(--accent); color:#fff}
   .pill.done{background:#f3f4f6; color:var(--muted)}
 
-  .money{position:relative; display:block; width:100%}
+  .money{position:relative; display:block; width:118px; margin-left:auto}
   .money span{position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:12px; color:var(--muted); pointer-events:none}
   .money input{
     width:100%; padding:10px 10px 10px 34px; text-align:right; font:inherit; font-weight:600; color:var(--ink);
@@ -147,10 +148,10 @@ const LS_KEY = 'budget-tracker-demo-v1';
 const MONTHS = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 
 const SEED = [
-  ['2026-12-09','Semarang'],['2026-12-12','Makassar'],['2026-12-12','Bekasi'],['2026-12-15','Manado'],
+  ['2026-12-09','Semarang'],['2026-12-12','Makassar'],['2026-12-12','Bekasi'],
   ['2026-12-16','Malang'],['2026-12-17','Lombok'],['2026-12-19','Jakarta'],['2026-12-19','Lampung'],
   ['2026-12-22','Palembang'],['2026-12-26','Jambi'],['2026-12-28','Serang']
-].map(([d,k],i)=>({id:i+1,tanggalevent72kki9:d,kota:k,budgetharian72kki9:0,spendingtoday72kki9:0,spendbulanan72kki9:0}));
+].map(([d,k],i)=>({id:i+1,tanggalevent72kki9:d,kota72kki9:k,budgetharian72kki9:0,spendingtoday72kki9:0,spendbulanan72kki9:0}));
 
 let rows = [];
 const $ = s => document.querySelector(s);
@@ -185,6 +186,7 @@ async function load(){
     if(error){ setStatus('error', error.message); $('#list').innerHTML = `<div class="loading">Gagal memuat data: ${esc(error.message)}</div>`; return; }
     rows = data;
   }
+  rows = rows.filter(r => String(r.kota72kki9||'').toLowerCase() !== 'manado');
   renderTable(); setStatus('idle');
 }
 
@@ -226,17 +228,17 @@ function renderTable(){
   $('#list').innerHTML = `
     <div class="tw"><table><thead><tr>
       <th>Tanggal Event</th><th>Sisa Hari</th><th>Kota</th><th class="r ed">Budget Harian</th><th class="r ed">Spending Today</th>
-    </tr></thead><tbody>${t1}</tbody></table></div>
+    </tr></thead><tbody>${t1}</tbody><tfoot><tr><td>Total</td><td></td><td id="tKota"></td><td class="r" id="tBudget"></td><td class="r" id="tToday"></td></tr></tfoot></table></div>
     <div class="tw"><table><thead><tr>
       <th>Kota</th><th class="r ed">Spend Bulanan</th><th class="r">Sisa Budget</th><th class="r">Spend Harian</th>
-    </tr></thead><tbody>${t2}</tbody></table></div>`;
+    </tr></thead><tbody>${t2}</tbody><tfoot><tr><td>Total</td><td class="r" id="tBulan"></td><td class="r" id="tSisa"></td><td class="r" id="tHarian"></td></tr></tfoot></table></div>`;
   refreshComputed();
 }
 
 function refreshComputed(){
   const nextRow = rows.filter(r => daysLeft(r.tanggalevent72kki9) >= 0)
                       .sort((a,b)=> daysLeft(a.tanggalevent72kki9)-daysLeft(b.tanggalevent72kki9))[0];
-  let totSpend = 0, totSisa = 0;
+  let totSpend = 0, totSisa = 0, totBudget = 0, totToday = 0, totHarian = 0;
 
   rows.forEach(r => {
     const trs = [...document.querySelectorAll(`tr[data-id="${r.id}"]`)]; if(!trs.length) return;
@@ -247,6 +249,8 @@ function refreshComputed(){
     const days  = daysLeft(r.tanggalevent72kki9);
     const sisa  = BUDGET - (+r.spendbulanan72kki9 || 0);
     totSpend += +r.spendbulanan72kki9 || 0; totSisa += sisa;
+    totBudget += +r.budgetharian72kki9 || 0; totToday += +r.spendingtoday72kki9 || 0;
+    if(days > 0) totHarian += sisa / days;
 
     tr.classList.toggle('past', days < 0);
     tr.classList.toggle('next', nextRow && nextRow.id === r.id);
@@ -267,6 +271,13 @@ function refreshComputed(){
     sp.classList.toggle('over', +r.budgetharian72kki9 > 0 && +r.spendingtoday72kki9 > +r.budgetharian72kki9);
   });
 
+  $('#tKota').textContent = rows.length + ' kota';
+  $('#tBudget').textContent = rp(totBudget);
+  $('#tToday').textContent = rp(totToday);
+  $('#tBulan').textContent = rp(totSpend);
+  $('#tSisa').textContent = rp(totSisa);
+  $('#tSisa').classList.toggle('neg', totSisa < 0);
+  $('#tHarian').textContent = rp(totHarian);
   $('#sSpend').textContent = rp(totSpend);
   $('#sSisa').textContent  = rp(totSisa);
   $('#sSisa').classList.toggle('neg', totSisa < 0);

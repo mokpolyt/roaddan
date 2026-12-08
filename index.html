@@ -112,6 +112,14 @@
 
   footer{margin-top:18px; font-size:12.5px; color:var(--muted); text-align:center}
   .loading{padding:50px; text-align:center; color:var(--muted)}
+  /* ---- kompak: kolom rapat, tidak harus selebar layar ---- */
+  .wrap{max-width:820px}
+  .panel{width:fit-content; max-width:100%; min-width:min(100%,520px)}
+  table{width:auto; min-width:0}
+  th{padding:10px 8px} td{padding:5px 8px}
+  .tw{padding:0 8px}
+  .money{width:108px}
+  @media (max-width:720px){ table{min-width:0} .money{width:92px} }
 </style>
 </head>
 <body>
@@ -169,6 +177,10 @@ const db = DEMO ? null : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANO
 const PASSWORD = 'dragonz';
 const SHEET_ID  = '1oi3SkEhcDfY23-CNuCcnYeBa5EAo_kGA-AU4QZyeB44';
 const SHEET_GID = '1675365742';
+const SPEND_GID = '832820763';   // sheet "jadwal": Spend Bulanan di kolom C, label kota di kolom D (baris 26-35)
+const SPEND_KEY = {sema:'semarang', maka:'makassar', beka:'bekasi', mala:'malang', lom:'lombok', jak:'jakarta', lam:'lampung', pale:'palembang', jam:'jambi', serang:'serang'};
+const SPEND_SNAPSHOT = {semarang:0, makassar:8102000, bekasi:8513000, malang:7663000, lombok:4546000,
+                        jakarta:4732000, lampung:4022000, palembang:4550000, jambi:3921000, serang:3230000};
 /* Budget Harian dibaca (read-only) dari kolom D sheet; label kota di kolom C.
    Snapshot = cadangan kalau sheet tidak bisa dibuka. */
 const SNAPSHOT = {semarang:400000, makassar:500000, bekasi:700000, malang:700000, lombok:700000,
@@ -247,6 +259,21 @@ async function applySheet(){
     });
   }catch(e){ console.warn('Sheet tidak bisa dibaca, pakai data cadangan:', e); }
   rows.forEach(r => { const v = map[String(r.kota72kki9).toLowerCase()]; if(v != null) r.budgetharian72kki9 = v; });
+
+  /* Spend Bulanan (read-only) dari sheet jadwal, kolom C */
+  const sp = {...SPEND_SNAPSHOT};
+  try{
+    const ctl = new AbortController(), to = setTimeout(()=>ctl.abort(), 5000);
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SPEND_GID}`, {signal: ctl.signal});
+    clearTimeout(to);
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const seen = {};
+    parseCSV(await res.text()).forEach(c => {
+      const city = SPEND_KEY[(c[3]||'').trim().toLowerCase()];
+      if(city && !seen[city]){ sp[city] = Number((c[2]||'').replace(/[^\d]/g,'')) || 0; seen[city] = 1; }
+    });
+  }catch(e){ console.warn('Spend bulanan: sheet tidak bisa dibaca, pakai data cadangan:', e); }
+  rows.forEach(r => { const v = sp[String(r.kota72kki9).toLowerCase()]; if(v != null) r.spendbulanan72kki9 = v; });
 }
 
 const pending = {}, timers = {};
@@ -264,7 +291,7 @@ function queueSave(id, field, val){
 
 /* ---------- rendering ---------- */
 function moneyInput(field, val){
-  const ro = field === 'budgetharian72kki9';
+  const ro = field === 'budgetharian72kki9' || field === 'spendbulanan72kki9';
   return `<div class="money"><span>Rp</span><input type="text" inputmode="numeric" data-f="${field}" placeholder="${locked ? '' : 0}" value="${!locked && val ? num(val) : ''}"${locked ? ' disabled' : ro ? ' readonly' : ''}></div>`;
 }
 
@@ -290,7 +317,7 @@ function renderTable(){
       <th>Tanggal Event</th><th>Sisa Hari</th><th>Kota</th><th class="r">Budget Harian</th><th class="r ed">Spending Today</th>
     </tr></thead><tbody>${t1}</tbody><tfoot><tr><td>Total</td><td></td><td id="tKota"></td><td class="r" id="tBudget"></td><td class="r" id="tToday"></td></tr></tfoot></table></div>
     <div class="tw"><table><thead><tr>
-      <th>Kota</th><th class="r ed">Spend Bulanan</th><th class="r">Sisa Budget</th><th class="r">Spend Harian</th>
+      <th>Kota</th><th class="r">Spend Bulanan</th><th class="r">Sisa Budget</th><th class="r">Spend Harian</th>
     </tr></thead><tbody>${t2}</tbody><tfoot><tr><td>Total</td><td class="r" id="tBulan"></td><td class="r" id="tSisa"></td><td class="r" id="tHarian"></td></tr></tfoot></table></div>`;
   refreshComputed();
 }

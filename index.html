@@ -264,16 +264,16 @@ async function applySheet(){
   const sp = {...SPEND_SNAPSHOT};
   try{
     const ctl = new AbortController(), to = setTimeout(()=>ctl.abort(), 5000);
-    const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SPEND_GID}`, {signal: ctl.signal});
+    /* hanya range C26:D35 (C = spend bulanan, D = label kota). Baris atas sheet berisi tanggal
+       (mis. C13 "28 Des" + D13 "serang") sehingga tidak boleh ikut terbaca. */
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SPEND_GID}&range=C26:D35`, {signal: ctl.signal});
     clearTimeout(to);
     if(!res.ok) throw new Error('HTTP ' + res.status);
-    /* hanya baris dengan label kota di kolom D DAN angka di kolom C (baris 26-35);
-       baris lain yang kolom C-nya kosong (mis. D13 "serang") diabaikan */
     const found = {};
     parseCSV(await res.text()).forEach(c => {
-      const city = SPEND_KEY[(c[3]||'').trim().toLowerCase()];
-      const v = Number((c[2]||'').replace(/[^\d]/g,'')) || 0;
-      if(city && v) found[city] = v;
+      const city = SPEND_KEY[(c[1]||'').trim().toLowerCase()];
+      const raw  = (c[0]||'').replace(/Rp|\s/gi,'');
+      if(city && /^[\d.,]+$/.test(raw)){ const v = Number(raw.replace(/[^\d]/g,'')); if(v) found[city] = v; }
     });
     Object.assign(sp, found);
   }catch(e){ console.warn('Spend bulanan: sheet tidak bisa dibaca, pakai data cadangan:', e); }

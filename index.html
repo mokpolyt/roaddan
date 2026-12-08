@@ -267,11 +267,15 @@ async function applySheet(){
     const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${SPEND_GID}`, {signal: ctl.signal});
     clearTimeout(to);
     if(!res.ok) throw new Error('HTTP ' + res.status);
-    const seen = {};
+    /* hanya baris dengan label kota di kolom D DAN angka di kolom C (baris 26-35);
+       baris lain yang kolom C-nya kosong (mis. D13 "serang") diabaikan */
+    const found = {};
     parseCSV(await res.text()).forEach(c => {
       const city = SPEND_KEY[(c[3]||'').trim().toLowerCase()];
-      if(city && !seen[city]){ sp[city] = Number((c[2]||'').replace(/[^\d]/g,'')) || 0; seen[city] = 1; }
+      const v = Number((c[2]||'').replace(/[^\d]/g,'')) || 0;
+      if(city && v) found[city] = v;
     });
+    Object.assign(sp, found);
   }catch(e){ console.warn('Spend bulanan: sheet tidak bisa dibaca, pakai data cadangan:', e); }
   rows.forEach(r => { const v = sp[String(r.kota72kki9).toLowerCase()]; if(v != null) r.spendbulanan72kki9 = v; });
 }
